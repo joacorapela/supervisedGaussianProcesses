@@ -18,12 +18,6 @@ class GPRMarginalLogLikelihood(object):
         self._y = y
         self._kernel = kernel
 
-    def _computeKyInvAndLogDet(self, params):
-        ky = self._kernel.buildKSample(x1=self._x, x2=self._x, params=params)
-        self._kyInv = np.linalg.inv(a=ky)
-        (_, self._logdetKy) = np.linalg.slogdet(a=ky)
-        self._lastParams = params
-
     def eval(self, params):
         # K_y^-1 * y = u
         # y = K_y * u
