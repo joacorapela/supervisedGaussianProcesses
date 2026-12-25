@@ -40,9 +40,9 @@ class Kernel(object):
 class SquaredExponentialKernel(Kernel):
 
     def _k(self, x1, x2, params):
-        l = params[0]
-        s2f = params[1]**2
-        s2n = params[2]**2
+        l = params["l"]
+        s2f = params["sf"]**2
+        s2n = params["sn"]**2
         answer = s2f*math.exp(-1/(2*l**2)*(x2-x1)**2)
 
         if x1==x2:
