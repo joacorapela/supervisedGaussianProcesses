@@ -1,25 +1,30 @@
 
-import pdb
-import math
 import numpy as np
 
-class GPMarginalLogLikelihood(object):
+def predict(x, y, x_star, kernel, params):
+    kXX = kernel.buildKSample(x1=x, x2=x, params=params)
+    kXStarX = kernel.buildKSample(x1=x_star, x2=x, params=params)
+    kXStarXStar = kernel.buildKSample(x1=x_star, x2=x_star, params=params)
+    v = np.linalg.solve(a=kXX, b=y)
+    pred_posterior_mean = np.dot(a=kXStarX, b=v)
+    u = np.linalg.solve(a=kXX, b=kXStarX.T)
+    pred_posterior_cov = kXStarXStar-np.dot(a=kXStarX, b=u)
+    return pred_posterior_mean, pred_posterior_cov
+
+
+class GPRMarginalLogLikelihood(object):
     def __init__(self, x, y, kernel):
         self._x = x
         self._y = y
         self._kernel = kernel
 
-        self._kyInv = None
-        self._logdetKy = None
-        self._lastParams = None
-
     def _computeKyInvAndLogDet(self, params):
-       ky = self._kernel.buildKSample(x1=self._x, x2=self._x, params=params)
-       self._kyInv = np.linalg.inv(a=ky)
-       (_, self._logdetKy) = np.linalg.slogdet(a=ky)
-       self._lastParams = params
+        ky = self._kernel.buildKSample(x1=self._x, x2=self._x, params=params)
+        self._kyInv = np.linalg.inv(a=ky)
+        (_, self._logdetKy) = np.linalg.slogdet(a=ky)
+        self._lastParams = params
 
-    def evalWithoutInverse(self, params):
+    def eval(self, params):
         # K_y^-1 * y = u
         # y = K_y * u
         # y.T * K_y^-1 * y = y.T * u
@@ -29,28 +34,21 @@ class GPMarginalLogLikelihood(object):
         u = np.linalg.solve(a=ky, b=self._y)
         answer = -0.5*np.dot(a=self._y, b=u)
         (_, logdetKy) = np.linalg.slogdet(a=ky)
-        answer = answer - 0.5*logdetKy - n/2* math.log(2*math.pi)
+        answer = answer - 0.5*logdetKy - n/2* np.log(2*np.pi)
 
         return answer
 
-    def eval(self, params):
-        self._computeKyInvAndLogDet(params=params)
-        n = len(self._y)
-        answer = -.5*np.dot(a=np.dot(a=self._y, b=self._kyInv), b=self._y)\
-                 -.5*self._logdetKy\
-                 -n/2*math.log(2*math.pi)
-        return answer
 
     def evalGradient(self, params):
-        if (self._lastParams is None) or (not np.array_equal(params, self._lastParams)):
-            self._computeKyInvAndLogDet(params=params)
-
-        alpha = np.dot(a=self._kyInv, b=self._y)
-        kyGrad = self._kernel.buildKSampleGrad(x1=self._x, x2=self._x, params=params)
+        ky = self._kernel.buildKSample(x1=self._x, x2=self._x, params=params)
+        kyInv = np.linalg.inv(a=ky)
+        alpha = np.dot(a=kyInv, b=self._y)
+        kyGrad = self._kernel.buildKSampleGrad(x1=self._x, x2=self._x,
+                                               params=params)
         # kyGradValues = list(kyGrad.values())
         # gradValues = np.empty(len(params))
         grad = np.empty(len(params))
-        matrixConst = np.outer(a=alpha, b=alpha)-self._kyInv
+        matrixConst = np.outer(a=alpha, b=alpha)-kyInv
         for i in range(len(kyGrad)):
             grad[i] = .5*np.trace(np.matmul(matrixConst, kyGrad[i]))
         return grad
