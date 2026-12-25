@@ -1,11 +1,13 @@
 
 import sys
-import pdb
-import math
+import argparse
+import json
 import numpy as np
-import matplotlib.pyplot as plt
-sys.path.append('../../src/gaussianProcesses/')
-from kernels import SquaredExponentialKernel
+import plotly.graph_objects as go
+
+import supervisedGaussianProcesses.kernels
+import supervisedGaussianProcesses.core
+
 
 def buildMuSample(x, mu):
     muSample = np.empty(len(x))
@@ -13,39 +15,45 @@ def buildMuSample(x, mu):
         muSample[i] = mu(x=x[i])
     return muSample
 
+
 def main(argv):
-    nSamples = 1
-    x = np.array([-8.0, -6.0, -5.5, -5.1, -4.5,  -4.1, -2.0, -1.5, -1.0, 0.3,  0.8,   1.0, 2.5,  2.6,  4.2,  4.25, 4.9,  6.0,  6.5])
-    n = len(x)
-    minX = -9
-    maxX = 9
-    xlab= "x"
-    ylab = "y"
-    marker = "x"
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--l", type=float, help="kernel lengthscale",
+                        default=1.0)
+    parser.add_argument("--sf", type=float, help="kernel scale", default=1.0)
+    parser.add_argument("--sn", type=float, help="kernel additive noise std",
+                        default=0.1)
+    parser.add_argument("--x", type=str, help="independent variable values",
+                        default="[-8.0,-6.0,-5.5,-5.1,-4.5,-4.1,-2.0,-1.5,-1.0,0.3,0.8,1.0,2.5,2.6,4.2,4.25,4.9,6.0,6.5]")
+    parser.add_argument("--resultsFilenamePattern", type=str,
+                        help="results filename pattern",
+                        default="results/dataFig2_5_l{:.2f}_sf{:.2f}_sn{:.2f}.npz")
+
+    args = parser.parse_args()
+    l = args.l
+    sf = args.sf
+    sn = args.sn
+    x = [float(x_value) for x_value in json.loads(args.x)]
+    results_filename = args.resultsFilenamePattern.format(l, sf, sn)
+
     mu = lambda x: 0
-    resultsFilenamePattern = "results/dataFig2_5_l%.2f_sf%.2f_sn%.2f.npz"
 
-    if len(argv)!=4:
-        raise ValueError("%s requires three arguments: <l> <sf> <sn>"%(argv[0]))
-
-    l = float(argv[1])
-    sf = float(argv[2])
-    sn = float(argv[3])
     muSample = buildMuSample(x=x, mu=mu)
-    kSquaredExponential = SquaredExponentialKernel()
-    params = {"sf":sf, "l":l, "sn":sn}
+    kSquaredExponential = supervisedGaussianProcesses.kernels.SquaredExponentialKernel()
+    params = {"sf": sf, "l": l, "sn": sn}
     kSample = kSquaredExponential.buildKSample(x1=x, x2=x, params=params)
     y = np.random.multivariate_normal(mean=muSample, cov=kSample)
-    resultsFilename = resultsFilenamePattern%(l, sf, sn)
-    np.savez(file=resultsFilename, x=x, y=y)
+    np.savez(file=results_filename, x=x, y=y)
 
-    plt.scatter(x, y, marker=marker)
-    plt.xlabel(xlab)
-    plt.ylabel(ylab)
+    fig = go.Figure()
+    trace = go.Scatter(x=x, y=y)
+    fig.add_trace(trace)
+    fig.update_xaxes(title="x")
+    fig.update_yaxes(title="y")
 
-    plt.show()
+    fig.show()
 
-    pdb.set_trace()
+    breakpoint()
 
 if __name__=="__main__":
     main(sys.argv)
